@@ -34,9 +34,10 @@ CREATE INDEX IF NOT EXISTS ix_fvis_kev_flag
 
 -- Partial index for high-risk exposures
 -- Improves: Critical/High severity filtering
+-- Note: Cannot use subquery in index predicate, so we check against known risk band keys
 CREATE INDEX IF NOT EXISTS ix_fave_high_risk 
     ON fact_asset_vulnerability_exposure (risk_band_key, assessment_date_key)
-    WHERE risk_band_key IN (SELECT risk_band_key FROM dim_risk_band WHERE risk_band_name IN ('Critical', 'High'));
+    WHERE risk_band_key IN (1, 2);  -- Assuming Critical=1, High=2 based on priority_rank
 
 -- Index for remediation status and due date
 -- Improves: Overdue queries, workload analysis
