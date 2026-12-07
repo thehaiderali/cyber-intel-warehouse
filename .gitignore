@@ -16,6 +16,9 @@ venv/
 *.log
 *.tmp
 
+
+#local data dir
+reporting/
 # Editor / OS files
 .vscode/
 .idea/
