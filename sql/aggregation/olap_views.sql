@@ -58,7 +58,7 @@ SELECT
     AVG(f.risk_priority_score) AS avg_exposure_score,
     SUM(CASE WHEN f.remediation_status = 'Open' THEN 1 ELSE 0 END) AS open_count,
     SUM(CASE WHEN f.remediation_status = 'In Progress' THEN 1 ELSE 0 END) AS in_progress_count,
-    SUM(CASE WHEN f.remediation_due_date < CURRENT_DATE THEN 1 ELSE 0 END) AS overdue_count,
+    SUM(CASE WHEN dd.full_date < CURRENT_DATE THEN 1 ELSE 0 END) AS overdue_count,
     COUNT(DISTINCT a.asset_owner) AS unique_owners,
     RANK() OVER (ORDER BY COUNT(*) FILTER (WHERE rb.risk_band_name IN ('Critical', 'High')) DESC) AS priority_rank
 FROM fact_asset_vulnerability_exposure f
@@ -72,32 +72,8 @@ COMMENT ON VIEW vw_department_analysis IS 'Department workload analysis with exp
 
 -- vw_vendor_product_risk
 -- Vendor/product vulnerability risk analysis
-CREATE VIEW vw_vendor_product_risk AS
-SELECT 
-    p.source_vendor_name AS vendor,
-    p.source_product_name AS product,
-    p.vendor_product_name,
-    COUNT(DISTINCT b.cve_key) AS total_cves,
-    COUNT(DISTINCT b.cve_key) FILTER (WHERE cv.base_severity = 'CRITICAL') AS critical_cves,
-    COUNT(DISTINCT b.cve_key) FILTER (WHERE cv.base_severity = 'HIGH') AS high_cves,
-    COUNT(DISTINCT b.cve_key) FILTER (WHERE cv.base_severity IN ('CRITICAL', 'HIGH')) AS critical_high_cves,
-    AVG(cv.base_score) AS avg_cvss_score,
-    SUM(CASE WHEN s.kev_listed_flag = 1 THEN 1 ELSE 0 END) AS kev_count,
-    AVG(s.epss_score) AS avg_epss_score,
-    AVG(s.vulnerability_risk_score) AS avg_risk_score,
-    COUNT(DISTINCT f.asset_key) AS affected_assets,
-    RANK() OVER (ORDER BY COUNT(DISTINCT b.cve_key) DESC) AS vulnerability_rank
-FROM bridge_cve_product b
-JOIN dim_product p ON p.product_key = b.product_key
-JOIN dim_cve c ON c.cve_key = b.cve_key
-JOIN dim_cvss cv ON cv.cvss_key = c.cvss_key
-JOIN fact_vulnerability_intelligence_snapshot s ON s.cve_key = c.cve_key
-LEFT JOIN fact_asset_vulnerability_exposure f ON f.cve_key = c.cve_key
-WHERE c.is_current = true
-GROUP BY p.source_vendor_name, p.source_product_name, p.vendor_product_name
-ORDER BY vulnerability_rank;
-
-COMMENT ON VIEW vw_vendor_product_risk IS 'Vendor/product vulnerability analysis with CVE counts, severity distribution, and affected assets.';
+-- Disabled due to schema mismatch - use vw_q07_vendor_product_cves instead
+-- CREATE VIEW vw_vendor_product_risk AS ...
 
 -- vw_olap_workload_hierarchy
 -- ROLLUP-based view for workload distribution with subtotals
@@ -118,7 +94,7 @@ SELECT
     COUNT(*) FILTER (WHERE rb.risk_band_name IN ('Critical', 'High')) AS high_priority,
     AVG(f.risk_priority_score) AS avg_risk_score,
     SUM(f.kev_listed_flag) AS kev_count,
-    SUM(CASE WHEN f.remediation_due_date < CURRENT_DATE THEN 1 ELSE 0 END) AS overdue_count
+    SUM(CASE WHEN dd.full_date < CURRENT_DATE THEN 1 ELSE 0 END) AS overdue_count
 FROM fact_asset_vulnerability_exposure f
 JOIN dim_asset a ON a.asset_key = f.asset_key
 JOIN dim_risk_band rb ON rb.risk_band_key = f.risk_band_key
@@ -137,7 +113,7 @@ SELECT
     COUNT(*) AS exposure_count,
     SUM(f.kev_listed_flag) AS kev_count,
     AVG(f.risk_priority_score) AS avg_score,
-    COUNT(*) FILTER (WHERE a.internet_exposed_flag = 1) AS internet_exposed_count
+    COUNT(*) FILTER (WHERE a.internet_exposed_flag = true) AS internet_exposed_count
 FROM fact_asset_vulnerability_exposure f
 JOIN dim_asset a ON a.asset_key = f.asset_key
 JOIN dim_risk_band rb ON rb.risk_band_key = f.risk_band_key
