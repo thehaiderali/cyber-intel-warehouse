@@ -401,15 +401,4 @@ LIMIT 10;</code></pre>
   </tr>
 </table>
 <p><b>Total Indexes Created:</b> 17 (1 index had syntax error and was fixed)</p>
-
-<h2>13. Appendix B: How to Run the Test</h2>
-<p>To reproduce this analysis:</p>
-<pre><code># Run the explain analyze script
-psql -U postgres -d intel_dw -f sql/aggregation/run_explain_analyze.sql > reports/explain_analyze_results.txt
-
-# The script will:
-# 1. Run EXPLAIN ANALYZE on 5 test queries (before indexes)
-# 2. Create 17 optimization indexes
-# 3. Run EXPLAIN ANALYZE on the same queries (after indexes)
-# 4. Output results to the specified file</code></pre>
 </body></html>
