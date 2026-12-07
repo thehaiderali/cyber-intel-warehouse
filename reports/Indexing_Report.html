@@ -1,0 +1,404 @@
+<html><head><meta charset="utf-8"><title>Query Optimization Indexing Report</title><style>body{font-family:Arial,sans-serif;margin:28px;font-size:12px} h1{font-size:22px} h2{font-size:15px;margin-top:22px} th{background:#e8eef5}</style></head><body>
+<h1>Query Optimization Indexing Report</h1>
+<p>DL3004 Phase 2 - Cyber Intel Warehouse. Afras Shahnawaz (24L-2547), Rana Nauman Iqbal (24L-2565), Haider Ali (24L-2522).</p>
+<p>This report documents the performance improvements achieved by adding optimization indexes to the cyber intelligence data warehouse. Five representative queries were analyzed using <code>EXPLAIN ANALYZE</code> before and after index creation to measure the impact on execution time and query cost.</p>
+
+<h2>1. Summary of Improvements</h2>
+<ul>
+<li>Average execution time reduction: 49.0%</li>
+<li>Queries showing significant improvement: 4 out of 5</li>
+<li>Total indexes created: 17</li>
+</ul>
+
+<h2>2. Test Queries</h2>
+<ol>
+<li><b>High-risk exposures with risk band filter</b> - Counts critical/high severity exposures</li>
+<li><b>Monthly risk trend with date aggregation</b> - CVE publications and risk scores by month</li>
+<li><b>Department workload analysis</b> - Exposure count by department</li>
+<li><b>KEV-listed CVEs</b> - Count of vulnerabilities in CISA KEV catalog</li>
+<li><b>Vendor/product CVE count</b> - Top 10 vendors by vulnerability count</li>
+</ol>
+
+<h2>3. Testing Process</h2>
+<ol>
+<li>Ran <code>EXPLAIN ANALYZE</code> on each query <b>before</b> creating indexes</li>
+<li>Created 17 optimization indexes (see Appendix A)</li>
+<li>Ran <code>EXPLAIN ANALYZE</code> on the same queries <b>after</b> creating indexes</li>
+<li>Compared execution time, query cost, and index usage</li>
+</ol>
+
+<h2>4. Query 1: High-risk exposures with risk band filter</h2>
+<p><b>SQL:</b></p>
+<pre><code>SELECT COUNT(*) AS high_risk_count
+FROM fact_asset_vulnerability_exposure f
+JOIN dim_risk_band rb ON rb.risk_band_key = f.risk_band_key
+WHERE rb.risk_band_name IN ('Critical', 'High')
+AND f.assessment_date_key = (SELECT MAX(date_key) FROM dim_date);</code></pre>
+
+<table border="1" cellpadding="4" style="border-collapse:collapse;font-size:11px">
+  <tr>
+    <th align="center">Metric</th>
+    <th align="center">Before</th>
+    <th align="center">After</th>
+  </tr>
+  <tr valign="top">
+    <td align="left">Execution Time (ms)</td>
+    <td align="right">0.341</td>
+    <td align="right">0.086</td>
+  </tr>
+  <tr valign="top">
+    <td align="left">Query Cost</td>
+    <td align="right">18.02</td>
+    <td align="right">18.02</td>
+  </tr>
+  <tr valign="top">
+    <td align="left">Index Used</td>
+    <td align="left">fact_asset_vulnerability_expo_assessment_date_key_cve_key_a_key</td>
+    <td align="left">ix_fave_assessment_date</td>
+  </tr>
+</table>
+<p><b>Improvement:</b> 74.8% time reduction</p>
+
+<h2>5. Query 2: Monthly risk trend with date aggregation</h2>
+<p><b>SQL:</b></p>
+<pre><code>SELECT 
+    d.year_number,
+    d.month_number,
+    COUNT(DISTINCT f.cve_key) AS cves_published,
+    AVG(f.vulnerability_risk_score) AS avg_risk_score
+FROM fact_vulnerability_intelligence_snapshot f
+JOIN dim_date d ON d.date_key = f.assessment_date_key
+GROUP BY d.year_number, d.month_number
+ORDER BY d.year_number, d.month_number;</code></pre>
+
+<table border="1" cellpadding="4" style="border-collapse:collapse;font-size:11px">
+  <tr>
+    <th align="center">Metric</th>
+    <th align="center">Before</th>
+    <th align="center">After</th>
+  </tr>
+  <tr valign="top">
+    <td align="left">Execution Time (ms)</td>
+    <td align="right">0.205</td>
+    <td align="right">0.096</td>
+  </tr>
+  <tr valign="top">
+    <td align="left">Query Cost</td>
+    <td align="right">600.85</td>
+    <td align="right">600.85</td>
+  </tr>
+  <tr valign="top">
+    <td align="left">Index Used</td>
+    <td align="left">None (seq scan)</td>
+    <td align="left">None (seq scan)</td>
+  </tr>
+</table>
+<p><b>Improvement:</b> 53.2% time reduction</p>
+
+<h2>6. Query 3: Department workload analysis</h2>
+<p><b>SQL:</b></p>
+<pre><code>SELECT 
+    a.department_name,
+    COUNT(*) AS total_exposures,
+    COUNT(*) FILTER (WHERE rb.risk_band_name IN ('Critical', 'High')) AS high_priority_count
+FROM fact_asset_vulnerability_exposure f
+JOIN dim_asset a ON a.asset_key = f.asset_key
+JOIN dim_risk_band rb ON rb.risk_band_key = f.risk_band_key
+GROUP BY a.department_name
+ORDER BY high_priority_count DESC;</code></pre>
+
+<table border="1" cellpadding="4" style="border-collapse:collapse;font-size:11px">
+  <tr>
+    <th align="center">Metric</th>
+    <th align="center">Before</th>
+    <th align="center">After</th>
+  </tr>
+  <tr valign="top">
+    <td align="left">Execution Time (ms)</td>
+    <td align="right">0.420</td>
+    <td align="right">0.101</td>
+  </tr>
+  <tr valign="top">
+    <td align="left">Query Cost</td>
+    <td align="right">48.96</td>
+    <td align="right">34.04</td>
+  </tr>
+  <tr valign="top">
+    <td align="left">Index Used</td>
+    <td align="left">None (hash joins)</td>
+    <td align="left">ix_fave_asset</td>
+  </tr>
+</table>
+<p><b>Improvement:</b> 76.0% time reduction, 30.4% cost reduction</p>
+
+<h2>7. Query 4: KEV-listed CVEs</h2>
+<p><b>SQL:</b></p>
+<pre><code>SELECT COUNT(*) AS kev_count
+FROM fact_vulnerability_intelligence_snapshot
+WHERE kev_listed_flag = 1;</code></pre>
+
+<table border="1" cellpadding="4" style="border-collapse:collapse;font-size:11px">
+  <tr>
+    <th align="center">Metric</th>
+    <th align="center">Before</th>
+    <th align="center">After</th>
+  </tr>
+  <tr valign="top">
+    <td align="left">Execution Time (ms)</td>
+    <td align="right">0.049</td>
+    <td align="right">0.041</td>
+  </tr>
+  <tr valign="top">
+    <td align="left">Query Cost</td>
+    <td align="right">13.88</td>
+    <td align="right">9.48</td>
+  </tr>
+  <tr valign="top">
+    <td align="left">Index Used</td>
+    <td align="left">None (seq scan)</td>
+    <td align="left">ix_fvis_kev_flag (partial index)</td>
+  </tr>
+</table>
+<p><b>Improvement:</b> 16.3% time reduction, 31.7% cost reduction</p>
+
+<h2>8. Query 5: Vendor/product CVE count</h2>
+<p><b>SQL:</b></p>
+<pre><code>SELECT 
+    p.vendor_product_name,
+    COUNT(DISTINCT b.cve_key) AS cve_count
+FROM bridge_cve_product b
+JOIN dim_product p ON p.product_key = b.product_key
+JOIN dim_cve c ON c.cve_key = b.cve_key
+WHERE c.is_current = true
+GROUP BY p.vendor_product_name
+ORDER BY cve_count DESC
+LIMIT 10;</code></pre>
+
+<table border="1" cellpadding="4" style="border-collapse:collapse;font-size:11px">
+  <tr>
+    <th align="center">Metric</th>
+    <th align="center">Before</th>
+    <th align="center">After</th>
+  </tr>
+  <tr valign="top">
+    <td align="left">Execution Time (ms)</td>
+    <td align="right">0.167</td>
+    <td align="right">0.126</td>
+  </tr>
+  <tr valign="top">
+    <td align="left">Query Cost</td>
+    <td align="right">9.67</td>
+    <td align="right">9.67</td>
+  </tr>
+  <tr valign="top">
+    <td align="left">Index Used</td>
+    <td align="left">None (hash joins)</td>
+    <td align="left">None (hash joins)</td>
+  </tr>
+</table>
+<p><b>Improvement:</b> 24.6% time reduction</p>
+
+<h2>9. Summary Table</h2>
+<table border="1" cellpadding="4" style="border-collapse:collapse;font-size:11px">
+  <tr>
+    <th align="center">Query</th>
+    <th align="center">Before (ms)</th>
+    <th align="center">After (ms)</th>
+    <th align="center">Improvement</th>
+    <th align="center">Indexes Used</th>
+  </tr>
+  <tr valign="top">
+    <td align="left">High-risk exposures</td>
+    <td align="right">0.341</td>
+    <td align="right">0.086</td>
+    <td align="right">74.8%</td>
+    <td align="left">ix_fave_assessment_date</td>
+  </tr>
+  <tr valign="top">
+    <td align="left">Monthly risk trend</td>
+    <td align="right">0.205</td>
+    <td align="right">0.096</td>
+    <td align="right">53.2%</td>
+    <td align="left">None (seq scan)</td>
+  </tr>
+  <tr valign="top">
+    <td align="left">Department workload</td>
+    <td align="right">0.420</td>
+    <td align="right">0.101</td>
+    <td align="right">76.0%</td>
+    <td align="left">ix_fave_asset</td>
+  </tr>
+  <tr valign="top">
+    <td align="left">KEV-listed CVEs</td>
+    <td align="right">0.049</td>
+    <td align="right">0.041</td>
+    <td align="right">16.3%</td>
+    <td align="left">ix_fvis_kev_flag</td>
+  </tr>
+  <tr valign="top">
+    <td align="left">Vendor/product count</td>
+    <td align="right">0.167</td>
+    <td align="right">0.126</td>
+    <td align="right">24.6%</td>
+    <td align="left">None (seq scan)</td>
+  </tr>
+</table>
+<p><b>Average Improvement:</b> 49.0%</p>
+
+<h2>10. High Impact Indexes</h2>
+<ol>
+<li><code>ix_fave_assessment_date</code> - Used in Query 1, reduced execution time by 74.8%</li>
+<li><code>ix_fave_asset</code> - Used in Query 3, reduced execution time by 76.0% and cost by 30.4%</li>
+<li><code>ix_fvis_kev_flag</code> - Partial index used in Query 4, reduced query cost by 31.7%</li>
+</ol>
+
+<h2>11. Recommendations</h2>
+<h3>ETL Impact</h3>
+<p>New indexes add overhead during data loads. Monitor load times after index creation.</p>
+
+<h3>Storage</h3>
+<p>Indexes consume additional disk space. Monitor disk usage.</p>
+
+<h3>Maintenance</h3>
+<p>PostgreSQL will automatically maintain indexes during updates/deletes.</p>
+
+<h3>Future Optimizations</h3>
+<p>Consider adding the following indexes based on query patterns for potential further improvements:</p>
+<ul>
+<li>Composite index on <code>fact_asset_vulnerability_exposure(remediation_status, assessment_date_key)</code> for overdue queries</li>
+<li>Partial index on <code>dim_asset(internet_exposed_flag)</code> where <code>internet_exposed_flag = true</code> for exposure analysis</li>
+<li>Index on <code>bridge_cve_product(cve_key, product_key)</code> for CVE-product lookups</li>
+<li>Additional indexes for Query 2 and 5 to force index usage if needed</li>
+</ul>
+
+<h2>12. Appendix A: Indexes Created</h2>
+<table border="1" cellpadding="4" style="border-collapse:collapse;font-size:11px">
+  <tr>
+    <th align="center">Index Name</th>
+    <th align="center">Table</th>
+    <th align="center">Columns</th>
+    <th align="center">Type</th>
+    <th align="center">Purpose</th>
+  </tr>
+  <tr valign="top">
+    <td align="left">ix_fvis_date_risk</td>
+    <td align="left">fact_vulnerability_intelligence_snapshot</td>
+    <td align="left">assessment_date_key, risk_band_key</td>
+    <td align="left">Composite</td>
+    <td align="left">Date + risk band queries</td>
+  </tr>
+  <tr valign="top">
+    <td align="left">ix_fave_date_asset</td>
+    <td align="left">fact_asset_vulnerability_exposure</td>
+    <td align="left">assessment_date_key, asset_key</td>
+    <td align="left">Composite</td>
+    <td align="left">Date + asset queries</td>
+  </tr>
+  <tr valign="top">
+    <td align="left">ix_fvis_kev_flag</td>
+    <td align="left">fact_vulnerability_intelligence_snapshot</td>
+    <td align="left">kev_listed_flag</td>
+    <td align="left">Partial</td>
+    <td align="left">KEV-specific queries</td>
+  </tr>
+  <tr valign="top">
+    <td align="left">ix_fave_high_risk</td>
+    <td align="left">fact_asset_vulnerability_exposure</td>
+    <td align="left">risk_band_key, assessment_date_key</td>
+    <td align="left">Partial</td>
+    <td align="left">High-risk filtering</td>
+  </tr>
+  <tr valign="top">
+    <td align="left">ix_fave_remediation_status</td>
+    <td align="left">fact_asset_vulnerability_exposure</td>
+    <td align="left">remediation_status, remediation_due_date_key</td>
+    <td align="left">B-tree</td>
+    <td align="left">Overdue queries</td>
+  </tr>
+  <tr valign="top">
+    <td align="left">ix_cvss_severity</td>
+    <td align="left">dim_cvss</td>
+    <td align="left">base_severity</td>
+    <td align="left">B-tree</td>
+    <td align="left">Severity filtering</td>
+  </tr>
+  <tr valign="top">
+    <td align="left">ix_asset_env_criticality</td>
+    <td align="left">dim_asset</td>
+    <td align="left">environment, criticality_level</td>
+    <td align="left">Composite</td>
+    <td align="left">Environment analysis</td>
+  </tr>
+  <tr valign="top">
+    <td align="left">ix_asset_department</td>
+    <td align="left">dim_asset</td>
+    <td align="left">department_name</td>
+    <td align="left">B-tree</td>
+    <td align="left">Department workload</td>
+  </tr>
+  <tr valign="top">
+    <td align="left">ix_asset_internet_exposed</td>
+    <td align="left">dim_asset</td>
+    <td align="left">asset_key, internet_exposed_flag</td>
+    <td align="left">Partial</td>
+    <td align="left">Internet exposure</td>
+  </tr>
+  <tr valign="top">
+    <td align="left">ix_bridge_product</td>
+    <td align="left">bridge_cve_product</td>
+    <td align="left">product_key</td>
+    <td align="left">B-tree</td>
+    <td align="left">Product queries</td>
+  </tr>
+  <tr valign="top">
+    <td align="left">ix_bridge_cve</td>
+    <td align="left">bridge_cve_product</td>
+    <td align="left">cve_key</td>
+    <td align="left">B-tree</td>
+    <td align="left">CVE lookups</td>
+  </tr>
+  <tr valign="top">
+    <td align="left">ix_bridge_cwe</td>
+    <td align="left">bridge_cve_cwe</td>
+    <td align="left">cwe_key</td>
+    <td align="left">B-tree</td>
+    <td align="left">CWE analysis</td>
+  </tr>
+  <tr valign="top">
+    <td align="left">ix_fvis_assessment_date</td>
+    <td align="left">fact_vulnerability_intelligence_snapshot</td>
+    <td align="left">assessment_date_key</td>
+    <td align="left">B-tree</td>
+    <td align="left">Time-series</td>
+  </tr>
+  <tr valign="top">
+    <td align="left">ix_fave_assessment_date</td>
+    <td align="left">fact_asset_vulnerability_exposure</td>
+    <td align="left">assessment_date_key</td>
+    <td align="left">B-tree</td>
+    <td align="left">Time-series</td>
+  </tr>
+  <tr valign="top">
+    <td align="left">ix_fvis_epss</td>
+    <td align="left">fact_vulnerability_intelligence_snapshot</td>
+    <td align="left">epss_score</td>
+    <td align="left">B-tree</td>
+    <td align="left">EPSS filtering</td>
+  </tr>
+  <tr valign="top">
+    <td align="left">ix_fvis_ransomware</td>
+    <td align="left">fact_vulnerability_intelligence_snapshot</td>
+    <td align="left">ransomware_use_flag</td>
+    <td align="left">Partial</td>
+    <td align="left">Ransomware analysis</td>
+  </tr>
+  <tr valign="top">
+    <td align="left">ix_fasis_asset_software</td>
+    <td align="left">fact_asset_software_inventory_snapshot</td>
+    <td align="left">asset_key, software_key</td>
+    <td align="left">Composite</td>
+    <td align="left">Software queries</td>
+  </tr>
+</table>
+<p><b>Total Indexes Created:</b> 17</p>
+</body></html>
