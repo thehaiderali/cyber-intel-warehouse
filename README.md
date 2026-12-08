@@ -115,30 +115,42 @@ The warehouse answers 12 key business questions through views in `project_report
 
 Interactive Power BI dashboards are available in `reports/pbix dashboards/` (screenshots included). The dashboards visualize:
 
-1. **Executive Overview Dashboard**
-   - High-level KPIs: Total CVEs, KEV count, Critical vulnerabilities
-   - Risk band distribution (Critical, High, Medium, Low)
-   - Asset exposure summary by criticality
-   - Remediation status overview
+### 1. Executive Overview Dashboard
 
-2. **Vulnerability Intelligence Dashboard**
-   - Top CVEs by risk priority score
-   - CVSS severity distribution
-   - EPSS exploitation probability trends
-   - KEV catalog compliance status
-   - Ransomware-associated vulnerabilities
+![Executive Overview Dashboard](reports/pbix%20dashboards/Screenshot%202026-12-08%20095224.png)
 
-3. **Asset Exposure Dashboard**
-   - Critical and internet-facing assets with highest exposure
-   - Vulnerability count by asset
-   - Asset criticality vs. exposure matrix
-   - Department and owner workload distribution
+- High-level KPIs: Total CVEs, KEV count, Critical vulnerabilities
+- Risk band distribution (Critical, High, Medium, Low)
+- Asset exposure summary by criticality
+- Remediation status overview
 
-4. **Trend Analysis Dashboard**
-   - CVE publication trends over time (monthly/quarterly/yearly)
-   - KEV additions and removals timeline
-   - Risk score evolution
-   - Remediation velocity metrics
+### 2. Vulnerability Intelligence Dashboard
+
+![Vulnerability Intelligence Dashboard](reports/pbix%20dashboards/Screenshot%202026-12-08%20095232.png)
+
+- Top CVEs by risk priority score
+- CVSS severity distribution
+- EPSS exploitation probability trends
+- KEV catalog compliance status
+- Ransomware-associated vulnerabilities
+
+### 3. Asset Exposure Dashboard
+
+![Asset Exposure Dashboard](reports/pbix%20dashboards/Screenshot%202026-12-08%20095242.png)
+
+- Critical and internet-facing assets with highest exposure
+- Vulnerability count by asset
+- Asset criticality vs. exposure matrix
+- Department and owner workload distribution
+
+### 4. Trend Analysis Dashboard
+
+![Trend Analysis Dashboard](reports/pbix%20dashboards/Screenshot%202026-12-08%20095250.png)
+
+- CVE publication trends over time (monthly/quarterly/yearly)
+- KEV additions and removals timeline
+- Risk score evolution
+- Remediation velocity metrics
 
 The dashboards connect directly to the PostgreSQL database and refresh automatically as new data is loaded through the ETL pipeline.
 
